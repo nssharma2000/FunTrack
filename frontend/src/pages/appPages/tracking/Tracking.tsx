@@ -44,7 +44,6 @@ type TrackingState = {
 
 type TrackingResponse = {
   id: number;
-  trackingId: string;
   gameId: number;
   startedAt: string;
   stoppedAt: string | null;
@@ -56,7 +55,6 @@ type TrackingResponse = {
 
 type TrackingStopResponse = {
   id: number;
-  trackingId: string;
   gameId: number;
   durationSeconds: number;
   progress: number;
@@ -64,66 +62,15 @@ type TrackingStopResponse = {
   streakOccurred: boolean;
 };
 
-
-/* -------------------------------------------------------------------------- */
-/*                              TRACKING ID                                   */
-/* -------------------------------------------------------------------------- */
-
-/*
- * This is the ONLY tracking information stored locally.
- *
- * It identifies this browser/device.
- *
- * The actual tracking start time, duration, progress and streak data
- * are stored by Spring Boot/PostgreSQL.
- */
-
-const TRACKING_ID_STORAGE_KEY =
-  "funtrack_tracking_id";
-
-
-const getTrackingId = (): string => {
-
-  let trackingId =
-    localStorage.getItem(
-      TRACKING_ID_STORAGE_KEY
-    );
-
-
-  if (!trackingId) {
-
-    trackingId =
-      crypto.randomUUID();
-
-    localStorage.setItem(
-      TRACKING_ID_STORAGE_KEY,
-      trackingId
-    );
-  }
-
-
-  return trackingId;
-};
-
-
-/* -------------------------------------------------------------------------- */
-/*                              TRACKING API                                  */
-/* -------------------------------------------------------------------------- */
-
 const startTrackingApi = async (
   gameId: number,
   progress: number
 ): Promise<TrackingResponse> => {
 
-  const trackingId =
-    getTrackingId();
-
-
   const response =
     await api.post<TrackingResponse>(
       "/tracking/start",
       {
-        trackingId,
         gameId,
         progress,
       }
@@ -137,23 +84,11 @@ const startTrackingApi = async (
 const getActiveTrackingApi =
   async (): Promise<TrackingResponse | null> => {
 
-    const trackingId =
-      getTrackingId();
-
-
     try {
 
       const response =
-        await api.get<TrackingResponse>(
-          "/tracking/active",
-          {
-            params: {
-              trackingId,
-            },
-          }
-        );
-
-
+        await api.get<TrackingResponse>("/tracking/active")
+      
       return response.data;
 
     } catch (error: any) {
@@ -179,19 +114,10 @@ const getActiveTrackingApi =
 const stopTrackingApi =
   async (): Promise<TrackingStopResponse> => {
 
-    const trackingId =
-      getTrackingId();
-
-
     const response =
       await api.post<TrackingStopResponse>(
         "/tracking/stop",
-        null,
-        {
-          params: {
-            trackingId,
-          },
-        }
+        null
       );
 
 
@@ -204,20 +130,11 @@ const updateTrackingProgressApi =
     progress: number
   ): Promise<TrackingResponse> => {
 
-    const trackingId =
-      getTrackingId();
-
-
     const response =
       await api.patch<TrackingResponse>(
         "/tracking/progress",
         {
           progress,
-        },
-        {
-          params: {
-            trackingId,
-          },
         }
       );
 
@@ -1243,8 +1160,8 @@ function Tracking() {
 
       const newProgress =
         Math.round(
-          parsedProgress * 10
-        ) / 10;
+          parsedProgress * 100
+        ) / 100;
 
 
       try {

@@ -12,8 +12,6 @@ public class TrackingResponse {
 
     private Long id;
 
-    private String trackingId;
-
     private Long gameId;
 
     private Instant startedAt;

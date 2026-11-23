@@ -12,9 +12,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,7 +28,9 @@ import com.example.backend.dto.TrackingResponse;
 import com.example.backend.dto.TrackingStopResponse;
 import com.example.backend.dto.UpdateTrackingProgressRequest;
 import com.example.backend.entities.TrackingSession;
+import com.example.backend.entities.User;
 import com.example.backend.repositories.TrackingSessionRepository;
+import com.example.backend.repositories.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,7 +41,7 @@ public class TrackingService {
     private static final long ONE_HOUR_SECONDS = 60L * 60L;
 
     private final TrackingSessionRepository trackingSessionRepository;
-
+    private final UserRepository userRepository;
     /*
      * Your users are in India, so the default is Asia/Kolkata.
      *
@@ -55,11 +59,7 @@ public class TrackingService {
     /* ---------------------------------------------------------------------- */
 
     @Transactional
-    public TrackingResponse startTracking(
-        StartTrackingRequest request
-    ) {
-
-        validateTrackingId(request.getTrackingId());
+    public TrackingResponse startTracking(Long userId, StartTrackingRequest request) {
 
         if (request.getGameId() == null) {
             throw new ResponseStatusException(
@@ -73,14 +73,10 @@ public class TrackingService {
         );
 
         /*
-         * Only one active game can be tracked by one browser.
+         * Only one active game can be tracked by one user.
          */
-        if (
-            trackingSessionRepository
-                .existsByTrackingIdAndStoppedAtIsNull(
-                    request.getTrackingId()
-                )
-        ) {
+        if (trackingSessionRepository.existsByUserIdAndStoppedAtIsNull(userId)) 
+        {
 
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
@@ -91,9 +87,7 @@ public class TrackingService {
         TrackingSession session =
             new TrackingSession();
 
-        session.setTrackingId(
-            request.getTrackingId()
-        );
+        session.setUserId(userId);
 
         session.setGameId(
             request.getGameId()
@@ -102,6 +96,8 @@ public class TrackingService {
         session.setStartedAt(
             Instant.now()
         );
+
+        session.setPausedAt(null);
 
         session.setStoppedAt(null);
 
@@ -122,16 +118,12 @@ public class TrackingService {
     /* ---------------------------------------------------------------------- */
 
     @Transactional(readOnly = true)
-    public TrackingResponse getActiveTracking(
-        String trackingId
-    ) {
-
-        validateTrackingId(trackingId);
+    public TrackingResponse getActiveTracking(Long userId) {
 
         TrackingSession session =
             trackingSessionRepository
-                .findByTrackingIdAndStoppedAtIsNull(
-                    trackingId
+                .findByUserIdAndStoppedAtIsNull(
+                    userId
                 )
                 .orElseThrow(
                     () -> new ResponseStatusException(
@@ -153,15 +145,13 @@ public class TrackingService {
 
     @Transactional
     public TrackingStopResponse stopTracking(
-        String trackingId
+        Long userId
     ) {
-
-        validateTrackingId(trackingId);
 
         TrackingSession session =
             trackingSessionRepository
-                .findByTrackingIdAndStoppedAtIsNull(
-                    trackingId
+                .findByUserIdAndStoppedAtIsNull(
+                    userId
                 )
                 .orElseThrow(
                     () -> new ResponseStatusException(
@@ -187,14 +177,13 @@ public class TrackingService {
             );
 
         int streak =
-            calculateCurrentStreak(trackingId);
+            calculateCurrentStreak(userId);
 
         boolean streakOccurred =
             streak >= 2;
 
         return new TrackingStopResponse(
             saved.getId(),
-            saved.getTrackingId(),
             saved.getGameId(),
             durationSeconds,
             saved.getProgress(),
@@ -210,11 +199,9 @@ public class TrackingService {
 
     @Transactional
     public TrackingResponse updateProgress(
-        String trackingId,
+        Long userId,
         UpdateTrackingProgressRequest request
     ) {
-
-        validateTrackingId(trackingId);
 
         BigDecimal progress =
             normalizeProgress(
@@ -223,8 +210,8 @@ public class TrackingService {
 
         TrackingSession session =
             trackingSessionRepository
-                .findByTrackingIdAndStoppedAtIsNull(
-                    trackingId
+                .findByUserIdAndStoppedAtIsNull(
+                    userId
                 )
                 .orElseThrow(
                     () -> new ResponseStatusException(
@@ -251,12 +238,10 @@ public class TrackingService {
 
     @Transactional(readOnly = true)
     public int getCurrentStreak(
-        String trackingId
+        Long userId
     ) {
 
-        validateTrackingId(trackingId);
-
-        return calculateCurrentStreak(trackingId);
+        return calculateCurrentStreak(userId);
     }
 
 
@@ -276,11 +261,11 @@ public class TrackingService {
      * Result = 3
      */
     private int calculateCurrentStreak(
-        String trackingId
+        Long userId
     ) {
 
         Map<LocalDate, Long> dailySeconds =
-            calculateDailySeconds(trackingId);
+            calculateDailySeconds(userId);
 
         ZoneId zone =
             ZoneId.of(trackingZoneId);
@@ -314,12 +299,10 @@ public class TrackingService {
 
     @Transactional(readOnly = true)
     public List<DailyTrackingResponse> getDailyTracking(
-        String trackingId,
+        Long userId,
         LocalDate startDate,
         LocalDate endDate
     ) {
-
-        validateTrackingId(trackingId);
 
         if (startDate == null || endDate == null) {
 
@@ -338,7 +321,7 @@ public class TrackingService {
         }
 
         Map<LocalDate, Long> dailySeconds =
-            calculateDailySeconds(trackingId);
+            calculateDailySeconds(userId);
 
         List<DailyTrackingResponse> result =
             new ArrayList<>();
@@ -369,13 +352,13 @@ public class TrackingService {
     /* ---------------------------------------------------------------------- */
 
     private Map<LocalDate, Long> calculateDailySeconds(
-        String trackingId
+        Long userId
     ) {
 
         List<TrackingSession> sessions =
             trackingSessionRepository
-                .findByTrackingIdAndStoppedAtIsNotNullOrderByStartedAtAsc(
-                    trackingId
+                .findByUserIdAndStoppedAtIsNotNullOrderByStartedAtAsc(
+                    userId
                 );
 
         Map<LocalDate, Long> dailySeconds =
@@ -502,15 +485,13 @@ public class TrackingService {
 
     @Transactional(readOnly = true)
     public List<TrackingHistoryResponse> getHistory(
-        String trackingId
+        Long userId
     ) {
-
-        validateTrackingId(trackingId);
 
         List<TrackingSession> sessions =
             trackingSessionRepository
-                .findByTrackingIdOrderByStartedAtDesc(
-                    trackingId
+                .findByUserIdAndStoppedAtIsNotNullOrderByStartedAtAsc(
+                    userId
                 );
 
         return sessions.stream()
@@ -576,7 +557,6 @@ public class TrackingService {
 
         return new TrackingResponse(
             session.getId(),
-            session.getTrackingId(),
             session.getGameId(),
             session.getStartedAt(),
             session.getStoppedAt(),
@@ -633,30 +613,5 @@ public class TrackingService {
             1,
             RoundingMode.HALF_UP
         );
-    }
-
-
-    private void validateTrackingId(
-        String trackingId
-    ) {
-
-        if (
-            trackingId == null ||
-            trackingId.isBlank()
-        ) {
-
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "trackingId is required"
-            );
-        }
-
-        if (trackingId.length() > 100) {
-
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "trackingId is too long"
-            );
-        }
-    }
+    } 
 }

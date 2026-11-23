@@ -14,48 +14,20 @@ public interface TrackingSessionRepository
         extends JpaRepository<TrackingSession, Long> {
 
     /*
-     * Find the currently active session for a browser.
+     * Find the currently active session for the user.
      */
-    Optional<TrackingSession> findByTrackingIdAndStoppedAtIsNull(
-        String trackingId
-    );
+    Optional<TrackingSession> findByUserIdAndStoppedAtIsNull(Long userId);
 
     /*
      * Used for calculating historical gameplay/streaks.
      */
-    List<TrackingSession> findByTrackingIdAndStoppedAtIsNotNullOrderByStartedAtAsc(
-        String trackingId
-    );
-
-    /*
-     * Useful for history.
-     */
-    List<TrackingSession> findByTrackingIdOrderByStartedAtDesc(
-        String trackingId
+    List<TrackingSession> findByUserIdAndStoppedAtIsNotNullOrderByStartedAtAsc(
+        Long userId
     );
 
     /*
      * Prevents accidentally allowing two active sessions.
      */
-    boolean existsByTrackingIdAndStoppedAtIsNull(
-        String trackingId
-    );
+    boolean existsByUserIdAndStoppedAtIsNull(Long userId);
 
-    /*
-     * Optional database-level query for completed sessions.
-     */
-    @Query("""
-        SELECT t
-        FROM TrackingSession t
-        WHERE t.trackingId = :trackingId
-        AND t.stoppedAt IS NOT NULL
-        AND t.startedAt < :end
-        AND t.stoppedAt > :start
-        ORDER BY t.startedAt ASC
-    """)
-    List<TrackingSession> findSessionsOverlappingRange(
-        @Param("trackingId") String trackingId,
-        @Param("start") Instant start,
-        @Param("end") Instant end
-    );
 }

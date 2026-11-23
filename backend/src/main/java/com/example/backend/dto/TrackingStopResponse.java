@@ -11,8 +11,6 @@ public class TrackingStopResponse {
 
     private Long id;
 
-    private String trackingId;
-
     private Long gameId;
 
     private long durationSeconds;

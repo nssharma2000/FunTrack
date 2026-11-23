@@ -5,8 +5,10 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +22,8 @@ import com.example.backend.dto.TrackingHistoryResponse;
 import com.example.backend.dto.TrackingResponse;
 import com.example.backend.dto.TrackingStopResponse;
 import com.example.backend.dto.UpdateTrackingProgressRequest;
+import com.example.backend.entities.User;
+import com.example.backend.repositories.UserRepository;
 import com.example.backend.services.TrackingService;
 
 import jakarta.validation.Valid;
@@ -30,11 +34,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @RequestMapping("/tracking")
 @Validated
+
 public class TrackingController {
 
 
     private final TrackingService trackingService;
-
+    private final UserRepository userRepository;
 
     /* ---------------------------------------------------------------------- */
     /*                                START                                   */
@@ -42,13 +47,15 @@ public class TrackingController {
 
     @PostMapping("/start")
     public ResponseEntity<TrackingResponse> startTracking(
+        @AuthenticationPrincipal(expression = "username") String email,
         @Valid @RequestBody StartTrackingRequest request
-    ) {
+    ) 
+    {
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
 
         TrackingResponse response =
-            trackingService.startTracking(
-                request
-            );
+            trackingService.startTracking(userId, request);
 
         return ResponseEntity
             .status(HttpStatus.CREATED)
@@ -61,14 +68,14 @@ public class TrackingController {
     /* ---------------------------------------------------------------------- */
 
     @GetMapping("/active")
-    public ResponseEntity<TrackingResponse> getActiveTracking(
-        @RequestParam String trackingId
-    ) {
+    public ResponseEntity<TrackingResponse> getActiveTracking(@AuthenticationPrincipal(expression = "username") String email) 
+    {
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
+
 
         TrackingResponse response =
-            trackingService.getActiveTracking(
-                trackingId
-            );
+            trackingService.getActiveTracking(userId);
 
         return ResponseEntity.ok(response);
     }
@@ -80,13 +87,13 @@ public class TrackingController {
 
     @PostMapping("/stop")
     public ResponseEntity<TrackingStopResponse> stopTracking(
-        @RequestParam String trackingId
+        @AuthenticationPrincipal(expression = "username") String email
     ) {
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
 
         TrackingStopResponse response =
-            trackingService.stopTracking(
-                trackingId
-            );
+            trackingService.stopTracking(userId);
 
         return ResponseEntity.ok(response);
     }
@@ -98,13 +105,16 @@ public class TrackingController {
 
     @PatchMapping("/progress")
     public ResponseEntity<TrackingResponse> updateProgress(
-        @RequestParam String trackingId,
+        @AuthenticationPrincipal(expression = "username") String email,
         @Valid @RequestBody UpdateTrackingProgressRequest request
     ) {
 
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
+
         TrackingResponse response =
             trackingService.updateProgress(
-                trackingId,
+                userId,
                 request
             );
 
@@ -118,12 +128,15 @@ public class TrackingController {
 
     @GetMapping("/streak")
     public ResponseEntity<Integer> getCurrentStreak(
-        @RequestParam String trackingId
+        @AuthenticationPrincipal(expression = "username") String email
     ) {
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
 
         int streak =
             trackingService.getCurrentStreak(
-                trackingId
+                userId
             );
 
         return ResponseEntity.ok(streak);
@@ -136,14 +149,17 @@ public class TrackingController {
 
     @GetMapping("/daily")
     public ResponseEntity<List<DailyTrackingResponse>> getDailyTracking(
-        @RequestParam String trackingId,
+        @AuthenticationPrincipal(expression = "username") String email,
         @RequestParam LocalDate startDate,
         @RequestParam LocalDate endDate
     ) {
 
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
+
         List<DailyTrackingResponse> response =
             trackingService.getDailyTracking(
-                trackingId,
+                userId,
                 startDate,
                 endDate
             );
@@ -158,12 +174,15 @@ public class TrackingController {
 
     @GetMapping("/history")
     public ResponseEntity<List<TrackingHistoryResponse>> getHistory(
-        @RequestParam String trackingId
+        @AuthenticationPrincipal(expression = "username") String email
     ) {
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        Long userId = user.getId();
 
         List<TrackingHistoryResponse> response =
             trackingService.getHistory(
-                trackingId
+                userId
             );
 
         return ResponseEntity.ok(response);

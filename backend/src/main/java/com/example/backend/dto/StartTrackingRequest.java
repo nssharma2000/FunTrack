@@ -17,10 +17,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class StartTrackingRequest {
 
-    @NotBlank
-    @Size(max = 100)
-    private String trackingId;
-
     @NotNull
     private Long gameId;
 

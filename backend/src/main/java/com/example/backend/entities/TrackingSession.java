@@ -29,8 +29,8 @@ public class TrackingSession {
      *
      * It works whether the user is logged in or not.
      */
-    @Column(name = "tracking_id", nullable = false, length = 100)
-    private String trackingId;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
     /*
      * IGDB/game ID.
@@ -55,6 +55,10 @@ public class TrackingSession {
      *
      * NULL means this session is currently active.
      */
+
+    @Column(name = "paused_at")
+    private Instant pausedAt;
+
     @Column(name = "stopped_at")
     private Instant stoppedAt;
 
