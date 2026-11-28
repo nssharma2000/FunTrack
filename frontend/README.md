@@ -32,7 +32,7 @@ The application uses a **React frontend** and **Spring Boot backend**, with **Po
   - Store user-specific gameplay information
 
 - 👤 **User-specific Data**
-  - Each user's collection and gameplay activity is isolated from other users
+  - Each user's collection and gameplay activity is isolated from that of other users
   - PostgreSQL relationships ensure games and user collections are correctly associated
 
 - 🌐 **Full-stack Architecture**
