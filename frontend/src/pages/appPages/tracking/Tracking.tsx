@@ -325,6 +325,12 @@ function Tracking() {
   ] =
     useState<TrackingState | null>(null);
 
+  const [
+    paused,
+    setPaused
+  ] =
+    useState<boolean | null>(null)
+
 
   const [
     elapsedSeconds,
@@ -1157,12 +1163,21 @@ function Tracking() {
         return;
       }
 
+      const shouldBeTruncated = Math.trunc(parsedProgress * 10) % 10 === 9  
 
-      const newProgress =
-        Math.round(
-          parsedProgress * 100
-        ) / 100;
+      let newProgress
 
+      if(shouldBeTruncated)
+      {
+        newProgress = Math.trunc(parsedProgress * 10) / 10
+      }
+      else
+      {
+        newProgress =
+          Math.round(
+            parsedProgress * 10
+          ) / 10;
+      }
 
       try {
 
@@ -2242,6 +2257,9 @@ function Tracking() {
 
               <div
                 className="
+                  flex
+                  justify-around
+                  items-center
                   mt-8
                   border-t
                   border-gray-100
@@ -2263,8 +2281,8 @@ function Tracking() {
                       startTracking
                     }
                     className="
+                      w-[30%]
                       flex
-                      w-full
                       items-center
                       justify-center
                       gap-2
@@ -2347,6 +2365,7 @@ function Tracking() {
                   </button>
 
                 )}
+
 
               </div>
 

@@ -609,9 +609,11 @@ public class TrackingService {
             );
         }
 
-        return progress.setScale(
-            1,
-            RoundingMode.HALF_UP
-        );
+        // return progress.setScale(
+        //     1,
+        //     RoundingMode.HALF_UP
+        // );
+
+        return progress;
     } 
 }
