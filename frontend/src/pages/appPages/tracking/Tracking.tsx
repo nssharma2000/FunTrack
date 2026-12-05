@@ -326,13 +326,6 @@ function Tracking() {
     useState<TrackingState | null>(null);
 
   const [
-    paused,
-    setPaused
-  ] =
-    useState<boolean | null>(null)
-
-
-  const [
     elapsedSeconds,
     setElapsedSeconds,
   ] =
